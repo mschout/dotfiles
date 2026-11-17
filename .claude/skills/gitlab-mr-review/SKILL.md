@@ -54,12 +54,14 @@ git diff origin/<target_branch>...origin/<source_branch>
 
 ### Step 4: Deep Code Review
 
-For each changed file, read the full file context (not just the diff) to understand surrounding code.
+**Review the whole MR regardless of the number of findings.** Severity determines priority. A clean review can finish with zero findings.
 
-Use the **Task tool with `subagent_type=Explore`** to investigate cross-cutting concerns:
-- Security implications (path traversal, injection, auth bypass)
-- How similar patterns are handled elsewhere in the codebase
-- Whether existing utilities/validators should be reused
+1. Inventory the changes at the MR's reviewed head with `git diff --name-status <base_sha> <head_sha>`. Read the linked issue and its acceptance criteria when available. Keep a working checklist of changed files, affected behaviors, and requirements. For a large or truncated diff, read it in batches and carry the remaining checklist into the next batch.
+2. Read every changed hunk in its full file context. For each changed behavior, trace the inputs from its callers and the outputs to their consumers. Check the applicable failure paths, including retries, partial writes, authorization, compatibility with existing data, and concurrency. Check whether the tests would fail if the required behavior broke.
+3. Make a fresh pass for missed defects before drafting comments. Start from callers, requirements, and interactions between changed files. When independent reviewers are available, give them the diff and relevant requirements without sharing earlier findings. Split large reviews into distinct scopes and reconcile their coverage against the checklist.
+4. Follow each concrete lead until code, a focused test, or a safe local check confirms or rules it out. For a confirmed finding, identify a reachable trigger, the observable consequence, and the changed line responsible. When a new failure mode emerges, revisit the other paths it could affect. Merge duplicates that share a root cause and a single fix. Keep independently fixable issues separate.
+
+Finish when every checklist item has been examined and the fresh pass has no concrete leads left to investigate. If access or execution limits prevent completion, identify the exact paths or behaviors still unverified and mark the review partial.
 
 #### Review Checklist
 
@@ -81,6 +83,8 @@ For each finding, include:
 
 Use `glab mr note create` to post the finding as inline merge request comments.
 Use `--file $file` for the file and `--line $line` for the positioning.
+
+Post every distinct confirmed finding across all severity levels. Check existing discussions first and link an existing thread when it already covers the same issue.
 
 Examples of how to use it:
 
@@ -121,12 +125,12 @@ Severity emoji mapping: HIGH = `🔴`, MEDIUM = `🟡`, LOW = `🟢`
 
 ### Step 6: Summary
 
-After posting all comments, output a summary table:
+Include one row per confirmed finding, ordered by severity. Link its discussion when available.
 
 ```markdown
 | # | File | Line | Severity | Issue |
 |---|------|------|----------|-------|
-| 1 | path/to/file.py:123 | HIGH | Description |
+| 1 | path/to/file.py | 123 | HIGH | [Description](discussion-url) |
 | ... |
 ```
 
